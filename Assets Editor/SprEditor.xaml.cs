@@ -505,6 +505,7 @@ namespace Assets_Editor
                     MainWindow.catalog.Remove(CurrentSheet);
 
                 MainWindow.catalog.Add(sprInfo);
+                SpriteSheetIndex.Invalidate();
 
                 ShowList foundEntry = SprEditor.CustomSheetsList.FirstOrDefault(showList => showList.Id == (uint)sprInfo.FirstSpriteid);
 

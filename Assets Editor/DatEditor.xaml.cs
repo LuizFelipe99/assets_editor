@@ -2173,13 +2173,11 @@ namespace Assets_Editor
 
         public int GetSheetType(uint sprId)
         {
-            foreach (MainWindow.Catalog sheet in MainWindow.catalog)
-            {
-                if (sheet.FirstSpriteid <= sprId && sheet.LastSpriteid >= sprId)
-                    return sheet.SpriteType;
-            }
+            MainWindow.Catalog sheetContainingSprite = SpriteSheetIndex.FindSheetContaining(sprId);
+            if (sheetContainingSprite == null)
+                return 0;
 
-            return 0;
+            return sheetContainingSprite.SpriteType;
         }
 
         private void UpdateAppearanceObject(Appearance appearance, ConcurrentDictionary<string, uint> offset)
@@ -3116,6 +3114,7 @@ namespace Assets_Editor
             {
                 MainWindow.catalog.Add(catalog);
             }
+            SpriteSheetIndex.Invalidate();
 
             foreach (Appearance appearance in appearances.Outfit)
             {
@@ -3416,6 +3415,7 @@ namespace Assets_Editor
             {
                 MainWindow.catalog.Add(cat);
             }
+            SpriteSheetIndex.Invalidate();
 
             // Clear embedded sprite data and insert into master lists as single appearance (OBD contains one appearance)
             appearance.SpriteData.Clear();
@@ -3631,6 +3631,7 @@ namespace Assets_Editor
                 {
                     MainWindow.catalog.Add(cat);
                 }
+                SpriteSheetIndex.Invalidate();
 
                 // Remap sprite IDs for each appearance using global offsets
                 foreach (var (streams, appearance, appendedIndices, streamOffset) in pendingOBDImports)
@@ -4199,13 +4200,7 @@ namespace Assets_Editor
 
         public MainWindow.Catalog GetSheetData(uint sprId)
         {
-            foreach (MainWindow.Catalog sheet in MainWindow.catalog)
-            {
-                if (sheet.FirstSpriteid <= sprId && sheet.LastSpriteid >= sprId)
-                    return sheet;
-            }
-
-            return null;
+            return SpriteSheetIndex.FindSheetContaining(sprId);
         }
 
         public void ChangeSpritesAlpha(System.Drawing.Bitmap bmpImage, Dictionary<uint, byte> spriteAlphaValues, int spriteType, int firstSpriteId)

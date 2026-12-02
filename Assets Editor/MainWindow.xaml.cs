@@ -267,6 +267,7 @@ public partial class MainWindow : Window
             MissingMemberHandling = MissingMemberHandling.Ignore
         };
         catalog = JsonConvert.DeserializeObject<List<Catalog>>(json, settings);
+        SpriteSheetIndex.Invalidate();
     }
 
     private void UpdateAppearancesCount()
@@ -681,49 +682,11 @@ public partial class MainWindow : Window
         worker.RunWorkerAsync();
     }
 
-    private static void GenerateTileSetImageList(Bitmap bitmap, Catalog sheet)
-    {
-        using Bitmap tileSetImage = new Bitmap(bitmap);
-        int tileCount = sheet.LastSpriteid - sheet.FirstSpriteid;
-        int sprCount = 0;
-        Image tile;
-
-        var sprType = sheet.SpriteType;
-        if (sprType >= 0) {
-            var layout = DatEditor.GetSpriteLayout(sprType);
-            int tWidth = layout.SpriteSizeX;
-            int tHeight = layout.SpriteSizeY;
-            int xCols = layout.Cols;
-            int yCols = layout.Rows;
-
-            System.Drawing.Size tileSize = new System.Drawing.Size(tWidth, tHeight);
-            for (int x = 0; x < yCols; x++)
-            {
-                for (int y = 0; y < xCols; y++)
-                {
-                    if (sprCount > tileCount)
-                        break;
-
-                    tile = new Bitmap(tileSize.Width, tileSize.Height, tileSetImage.PixelFormat);
-                    Graphics g = Graphics.FromImage(tile);
-                    Rectangle sourceRect = new Rectangle(y * tileSize.Width, x * tileSize.Height, tileSize.Width, tileSize.Height);
-                    g.DrawImage(tileSetImage, new Rectangle(0, 0, tileSize.Width, tileSize.Height), sourceRect, GraphicsUnit.Pixel);
-                    MemoryStream ms = new MemoryStream();
-                    tile.Save(ms, ImageFormat.Png);
-                    tile.Dispose();
-                    SprLists[sheet.FirstSpriteid + sprCount] = ms;
-                    g.Dispose();
-                    sprCount++;
-                }
-            }
-
-        }
-    }
-
     private void LoadSprSheet()
     {
         int progress = 0;
         SprLists = new ConcurrentDictionary<int, MemoryStream>();
+        SpriteSheetLoader.Reset();
         var options = new ParallelOptions()
         {
             MaxDegreeOfParallelism = Environment.ProcessorCount * 5
@@ -756,32 +719,23 @@ public partial class MainWindow : Window
 
     public static MemoryStream getSpriteStream(int spriteId)
     {
-        if (SprLists[spriteId] != null)
-        {
-            return SprLists[spriteId];
-        }
-        Catalog CatalogInfo = null;
-        foreach (var SprCatalog in catalog)
-        {
-            if (spriteId >= SprCatalog.FirstSpriteid && spriteId <= SprCatalog.LastSpriteid)
-            {
-                CatalogInfo = SprCatalog;
-                break;
-            }
-        }
+        MemoryStream cachedSpriteStream = SprLists[spriteId];
+        if (cachedSpriteStream != null)
+            return cachedSpriteStream;
 
-        if (CatalogInfo != null)
+        Catalog sheetContainingSprite = SpriteSheetIndex.FindSheetContaining(spriteId);
+        if (sheetContainingSprite == null)
         {
-            using Bitmap SheetM = CatalogInfo.LoadSpriteSheet();
-            GenerateTileSetImageList(SheetM, CatalogInfo);
-        }
-
-        if (SprLists[spriteId] == null)
-        {
-            Debug.WriteLine("Spr is null {0}, {1}", spriteId, CatalogInfo.FirstSpriteid);
+            Debug.WriteLine("Sheet not found for sprite {0}", spriteId);
             return SprLists[0];
         }
-        return SprLists[spriteId];
+
+        MemoryStream loadedSpriteStream = SpriteSheetLoader.LoadSpriteFromSheet(sheetContainingSprite, spriteId);
+        if (loadedSpriteStream != null)
+            return loadedSpriteStream;
+
+        Debug.WriteLine("Spr is null {0}, {1}", spriteId, sheetContainingSprite.FirstSpriteid);
+        return SprLists[0];
     }
 
     /// <summary>
